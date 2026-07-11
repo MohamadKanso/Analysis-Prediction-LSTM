@@ -1,5 +1,7 @@
 # Analysis Prediction LSTM
 
+[Live Demo](https://mohamadkanso.github.io/Analysis-Prediction-LSTM/)
+
 LSTM-based stock price forecasting project built around historical Yahoo Finance data. The repository now includes both the original exploratory notebook and a reproducible training script so the work is easier to review, rerun, and discuss in a portfolio setting.
 
 ## Portfolio highlights

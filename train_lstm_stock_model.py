@@ -64,10 +64,14 @@ def train_model(
     output_dir.mkdir(parents=True, exist_ok=True)
 
     data = fetch_stock_data(ticker, period)
-    scaler = MinMaxScaler()
-    scaled_close = scaler.fit_transform(data[["Close"]])
+    split_index = int(len(data) * 0.8)
 
-    split_index = int(len(scaled_close) * 0.8)
+    # Fit the scaler on the training period only. Fitting it on every price would
+    # tell the model how high and low the test period goes before it is scored.
+    scaler = MinMaxScaler()
+    scaler.fit(data[["Close"]].iloc[:split_index])
+    scaled_close = scaler.transform(data[["Close"]])
+
     train_series = scaled_close[:split_index]
     test_series = scaled_close[split_index - lookback:]
 

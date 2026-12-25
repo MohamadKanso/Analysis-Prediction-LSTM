@@ -20,7 +20,7 @@ LSTM-based stock price forecasting project built around historical Yahoo Finance
 ## Modeling workflow
 
 1. Download historical close prices from Yahoo Finance.
-2. Scale the series with `MinMaxScaler`.
+2. Split by date (first 80% for training) and scale with a `MinMaxScaler` fitted on the training period only.
 3. Convert the time series into rolling lookback windows.
 4. Train a stacked LSTM model with dropout regularization.
 5. Evaluate the forecast with RMSE and MAE.
@@ -38,9 +38,33 @@ python train_lstm_stock_model.py --ticker AAPL --period 5y --epochs 10
 ## Example output
 
 ```text
-RMSE: 7.84
-MAE: 5.91
+RMSE: 13.41
+MAE: 11.31
 Saved plot: outputs/aapl_lstm_forecast.png
+```
+
+Results change a little on every run, because training starts from random weights.
+
+## Results
+
+Average RMSE in dollars over four runs per stock (5 years of prices up to 24 December 2026, 10 epochs, 60-day lookback). The last column is the error from simply guessing that tomorrow's price equals today's.
+
+| Stock | LSTM | Guess "same as today" |
+|---|---:|---:|
+| AAPL | 11.15 | 4.82 |
+| MSFT | 23.17 | 9.68 |
+| NVDA | 11.72 | 5.77 |
+| AMZN | 12.18 | 5.35 |
+
+The LSTM does not beat the simple guess, so treat this project as a worked example of sequence modelling, not as a useful price forecast.
+
+## Tests
+
+`tests/test_no_leakage.py` checks that prices from the test period never affect the training data.
+
+```bash
+pip install pytest
+python -m pytest
 ```
 
 ## Why this is portfolio-ready

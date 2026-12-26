@@ -2,404 +2,203 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Analysis Prediction LSTM Demo</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LSTM stock prediction: real test results</title>
+  <meta name="description" content="An LSTM's next-day price predictions for four stocks, tested on a year of prices it never trained on and compared with a simple guess.">
   <style>
     :root {
-      --bg: #06131d;
-      --panel: rgba(13, 30, 45, 0.9);
-      --border: rgba(130, 195, 255, 0.18);
-      --text: #edf7ff;
-      --muted: #9eb9cf;
-      --accent: #62d0ff;
-      --accent-2: #8dffb9;
-      --accent-3: #ffb37d;
-      --danger: #ff9f80;
+      color-scheme: dark;
+      --bg: #081622; --panel: #0d1e2d; --line: #24394c;
+      --text: #edf7ff; --muted: #9eb9cf;
+      --actual: #3987e5; --predicted: #d95926;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Segoe UI", Arial, sans-serif;
-      background:
-        radial-gradient(circle at top left, rgba(98, 208, 255, 0.18), transparent 32%),
-        radial-gradient(circle at top right, rgba(141, 255, 185, 0.12), transparent 28%),
-        linear-gradient(180deg, #041018 0%, #081622 100%);
-      color: var(--text);
-      min-height: 100vh;
-    }
-    .wrap { max-width: 1200px; margin: 0 auto; padding: 36px 18px 56px; }
-    .grid, .lower-grid {
-      display: grid;
-      gap: 22px;
-    }
-    .grid { grid-template-columns: 1.2fr 0.8fr; }
-    .lower-grid { grid-template-columns: 1fr 0.95fr; margin-top: 22px; }
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 24px;
-      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
-      backdrop-filter: blur(10px);
-    }
-    h1, h2, h3, p { margin-top: 0; }
-    .eyebrow {
-      color: var(--accent);
-      text-transform: uppercase;
-      letter-spacing: 0.16em;
-      font-size: 12px;
-      margin-bottom: 12px;
-    }
-    .title {
-      font-size: clamp(2.4rem, 4vw, 4.1rem);
-      line-height: 0.96;
-      margin-bottom: 14px;
-    }
-    .lead, .muted {
-      color: var(--muted);
-      line-height: 1.7;
-    }
-    .metric-grid {
-      margin-top: 20px;
-      display: grid;
-      gap: 14px;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-    .metric {
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 16px;
-    }
-    .metric .label {
-      color: var(--muted);
-      font-size: 0.84rem;
-      margin-bottom: 8px;
-    }
-    .metric .value {
-      font-size: 1.5rem;
-      font-weight: 700;
-    }
-    .controls { display: grid; gap: 16px; }
-    label {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 0.92rem;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-    input[type="range"], select, button {
-      width: 100%;
-    }
-    input[type="range"] { accent-color: var(--accent); }
-    select, button {
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px 14px;
-      background: rgba(5, 17, 26, 0.92);
-      color: var(--text);
-      font-size: 1rem;
-    }
-    button {
-      cursor: pointer;
-      border: none;
-      font-weight: 700;
-      background: linear-gradient(135deg, var(--accent) 0%, #3f86ff 100%);
-      color: #021018;
-    }
-    .mini-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    .mini {
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      background: rgba(255,255,255,0.03);
-    }
-    .mini h3 {
-      font-size: 0.95rem;
-      margin-bottom: 8px;
-    }
-    .mini p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 0.88rem;
-      line-height: 1.6;
-    }
-    svg {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
-    .legend {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin-top: 12px;
-      color: var(--muted);
-      font-size: 0.92rem;
-    }
-    .legend span::before {
-      content: "";
-      width: 12px;
-      height: 12px;
-      display: inline-block;
-      border-radius: 999px;
-      margin-right: 8px;
-      vertical-align: -1px;
-    }
-    .legend .actual::before { background: var(--accent); }
-    .legend .predicted::before { background: var(--accent-2); }
-    .legend .future::before { background: var(--danger); }
-    .legend .split::before { background: var(--accent-3); }
-    .feature-list {
-      display: grid;
-      gap: 10px;
-      margin-top: 14px;
-    }
-    .feature-row {
-      display: grid;
-      grid-template-columns: 140px 1fr;
-      gap: 12px;
-      align-items: center;
-      font-size: 0.9rem;
-    }
-    .feature-row strong {
-      color: var(--text);
-      font-weight: 600;
-    }
-    .feature-row span {
-      color: var(--muted);
-    }
-    .footer-note {
-      margin-top: 14px;
-      color: var(--muted);
-      font-size: 0.92rem;
-      line-height: 1.65;
-    }
-    @media (max-width: 940px) {
-      .grid, .lower-grid { grid-template-columns: 1fr; }
-      .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 560px) {
-      .metric-grid, .mini-grid { grid-template-columns: 1fr; }
-    }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+    main { max-width: 1040px; margin: 0 auto; padding: 48px 20px 64px; }
+    h1 { font-size: clamp(1.9rem, 4.5vw, 3rem); line-height: 1.1; margin: 0 0 14px; max-width: 20ch; text-wrap: balance; }
+    h2 { font-size: 1.2rem; margin: 0 0 6px; }
+    p { margin: 0; max-width: 68ch; color: var(--muted); }
+    a { color: #7db8f7; }
+    section { margin-top: 44px; }
+    .stocks { display: flex; flex-wrap: wrap; gap: 8px; margin: 32px 0 20px; }
+    .stocks button { font: inherit; color: var(--text); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; min-height: 44px; cursor: pointer; }
+    .stocks button:hover { border-color: var(--muted); }
+    .stocks button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); font-weight: 600; }
+    :focus-visible { outline: 2px solid #7db8f7; outline-offset: 2px; }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+    .scores { display: flex; flex-wrap: wrap; gap: 16px 48px; margin: 0 0 20px; }
+    .scores dt { color: var(--muted); font-size: .9rem; }
+    .scores dd { margin: 0; font-size: 1.8rem; font-weight: 600; line-height: 1.3; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: .9rem; color: var(--muted); margin-bottom: 8px; }
+    .legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
+    .plot { position: relative; }
+    svg { display: block; width: 100%; height: 360px; touch-action: pan-y; }
+    svg text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .tip { position: absolute; top: 0; pointer-events: none; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; font-size: .85rem; line-height: 1.5; white-space: nowrap; }
+    .tip b { font-variant-numeric: tabular-nums; }
+    .note { font-size: .9rem; margin-top: 12px; }
+    .scroll { overflow-x: auto; margin-top: 14px; }
+    .days { max-height: 340px; overflow-y: auto; }
+    table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+    th, td { text-align: right; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+    th:first-child, td:first-child { text-align: left; padding-left: 0; }
+    thead th { color: var(--muted); font-weight: 500; font-size: .9rem; vertical-align: bottom; }
+    td { white-space: nowrap; }
+    @media (max-width: 480px) { th, td { padding: 9px 6px; } td:last-child, th:last-child { padding-right: 0; } }
+    summary { cursor: pointer; margin-top: 16px; color: #7db8f7; }
+    [hidden] { display: none; }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <section class="grid">
-      <div class="panel">
-        <div class="eyebrow">Interactive Forecast Demo</div>
-        <h1 class="title">LSTM stock prediction, with the model controls exposed.</h1>
-        <p class="lead">
-          The Python project trains on Yahoo Finance close prices, scales them with <code>MinMaxScaler</code>,
-          builds rolling sequences, then fits a stacked LSTM with dropout and dense output layers.
-          This demo keeps that same flow visible so the interaction feels tied to the real repo.
-        </p>
-        <div class="metric-grid">
-          <div class="metric"><div class="label">Ticker</div><div class="value" id="tickerMetric">AAPL</div></div>
-          <div class="metric"><div class="label">RMSE</div><div class="value" id="rmseMetric">7.84</div></div>
-          <div class="metric"><div class="label">MAE</div><div class="value" id="maeMetric">5.91</div></div>
-          <div class="metric"><div class="label">Train/Test Split</div><div class="value" id="splitMetric">80 / 20</div></div>
-        </div>
+<main>
+  <h1>Can an LSTM predict tomorrow's stock price?</h1>
+  <p>Not better than a simple guess. This model learned from about four years of daily prices, then predicted each day of the following year. Assuming tomorrow's price will equal today's was closer on all four stocks.</p>
+
+  <p id="failed" role="alert" hidden style="margin-top:32px">The results didn't load. Reload the page, or open <a href="results.json">the results file</a>.</p>
+
+  <div id="results" hidden>
+    <div class="stocks" id="stocks" role="group" aria-label="Choose a stock"></div>
+    <div class="panel">
+      <dl class="scores">
+        <div><dt>LSTM's typical error</dt><dd id="lstm"></dd></div>
+        <div><dt>Error if you guess "same as today"</dt><dd id="naive"></dd></div>
+      </dl>
+      <div class="legend">
+        <span><i style="background:var(--actual)"></i>Actual close</span>
+        <span><i style="background:var(--predicted)"></i>LSTM's prediction</span>
       </div>
-      <div class="panel controls">
-        <div>
-          <label for="tickerSelect"><span>Ticker</span><strong id="tickerLabel">AAPL</strong></label>
-          <select id="tickerSelect">
-            <option value="AAPL">AAPL</option>
-            <option value="MSFT">MSFT</option>
-            <option value="NVDA">NVDA</option>
-            <option value="AMZN">AMZN</option>
-          </select>
-        </div>
-        <div>
-          <label for="periodSelect"><span>History period</span><strong id="periodLabel">5 years</strong></label>
-          <select id="periodSelect">
-            <option value="1y">1 year</option>
-            <option value="3y">3 years</option>
-            <option value="5y" selected>5 years</option>
-            <option value="10y">10 years</option>
-          </select>
-        </div>
-        <div>
-          <label for="lookbackRange"><span>Lookback window</span><strong id="lookbackValue">60 days</strong></label>
-          <input id="lookbackRange" type="range" min="20" max="90" step="5" value="60">
-        </div>
-        <div class="mini-grid">
-          <div>
-            <label for="epochRange"><span>Epochs</span><strong id="epochValue">10</strong></label>
-            <input id="epochRange" type="range" min="4" max="20" step="1" value="10">
-          </div>
-          <div>
-            <label for="batchRange"><span>Batch size</span><strong id="batchValue">32</strong></label>
-            <input id="batchRange" type="range" min="16" max="64" step="16" value="32">
-          </div>
-        </div>
-        <button id="runButton">Generate Forecast</button>
-        <p class="footer-note">
-          In the actual script, the model uses <code>LSTM(64)</code>, <code>Dropout(0.2)</code>,
-          <code>LSTM(32)</code>, <code>Dense(16, relu)</code>, and a single-value output head.
-        </p>
+      <div class="plot" id="plot">
+        <svg id="chart" role="img" tabindex="0"></svg>
+        <div class="tip" id="tip" hidden></div>
       </div>
+      <p class="note" id="note"></p>
+      <details>
+        <summary>Show every day as a table</summary>
+        <div class="scroll days" tabindex="0" role="region" aria-label="Daily prices"><table>
+          <thead><tr><th scope="col">Day</th><th scope="col">Actual</th><th scope="col">Predicted</th><th scope="col">Off by</th></tr></thead>
+          <tbody id="days"></tbody>
+        </table></div>
+      </details>
+    </div>
+
+    <section>
+      <h2>All four stocks</h2>
+      <p>Typical error in dollars (RMSE). Lower is better.</p>
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">Stock</th><th scope="col">LSTM, average</th><th scope="col">LSTM, best to worst run</th><th scope="col">Same as today</th></tr></thead>
+        <tbody id="all"></tbody>
+      </table></div>
     </section>
 
-    <section class="lower-grid">
-      <div class="panel">
-        <h2>Actual vs predicted close</h2>
-        <svg id="chart" viewBox="0 0 1040 420" aria-label="LSTM forecast chart"></svg>
-        <div class="legend">
-          <span class="actual">Actual close</span>
-          <span class="predicted">Predicted close</span>
-          <span class="future">Forecast continuation</span>
-          <span class="split">Train/test split</span>
-        </div>
-      </div>
-      <div class="panel">
-        <h2>Model setup</h2>
-        <div class="mini-grid">
-          <div class="mini">
-            <h3>Input tensor</h3>
-            <p id="tensorText">60 x 1 close-price sequence</p>
-          </div>
-          <div class="mini">
-            <h3>Forecast horizon</h3>
-            <p>Single-step next close, rolled forward visually in the demo</p>
-          </div>
-        </div>
-        <div class="feature-list">
-          <div class="feature-row"><strong>Downloaded field</strong><span>Close price only</span></div>
-          <div class="feature-row"><strong>Scaling</strong><span>Min-max normalization before training</span></div>
-          <div class="feature-row"><strong>Loss</strong><span>Mean squared error</span></div>
-          <div class="feature-row"><strong>Output</strong><span id="outputText">Price forecast with moderate trend persistence</span></div>
-        </div>
-      </div>
+    <section>
+      <h2>How it was tested</h2>
+      <p id="method"></p>
+      <p style="margin-top:12px">These are saved results from real training runs. Nothing is trained in your browser. The <a href="https://github.com/MohamadKanso/Analysis-Prediction-LSTM">code is on GitHub</a>, including the script that made these numbers. For education only, not financial advice.</p>
     </section>
   </div>
+  <noscript><p style="margin-top:32px">This page needs JavaScript to draw the chart. The numbers are in <a href="results.json">the results file</a>.</p></noscript>
+</main>
 
-  <script>
-    const tickerSeries = {
-      AAPL: { base: 168, amp: 14, trend: 0.42, rmse: 7.84, mae: 5.91, hit: 68 },
-      MSFT: { base: 332, amp: 18, trend: 0.58, rmse: 8.12, mae: 6.33, hit: 70 },
-      NVDA: { base: 720, amp: 42, trend: 1.45, rmse: 17.46, mae: 12.94, hit: 66 },
-      AMZN: { base: 146, amp: 11, trend: 0.35, rmse: 6.77, mae: 5.10, hit: 67 }
-    };
+<script>
+  const $ = (id) => document.getElementById(id);
+  const usd = (n) => "$" + n.toFixed(2);
+  const day = (iso, opts = { day: "numeric", month: "short", year: "numeric" }) =>
+    new Date(iso + "T00:00:00Z").toLocaleDateString("en-GB", { ...opts, timeZone: "UTC" });
+  const HEIGHT = 360, TOP = 12, BOTTOM = 28, LEFT = 44, RIGHT = 10;
+  let data, ticker, view, picked = null;
 
-    const periodMultipliers = { "1y": 0.75, "3y": 0.92, "5y": 1, "10y": 1.12 };
-    const periodLabels = { "1y": "1 year", "3y": "3 years", "5y": "5 years", "10y": "10 years" };
+  function draw() {
+    const { dates, actual, predicted, name } = data.stocks[ticker];
+    const width = $("plot").clientWidth;
+    const all = actual.concat(predicted);
+    const span = Math.max(...all) - Math.min(...all);
+    const step = [5, 10, 20, 25, 50, 100].find((s) => span / s <= 6) || 200;
+    const low = Math.floor(Math.min(...all) / step) * step;
+    const high = Math.ceil(Math.max(...all) / step) * step;
+    const x = (i) => LEFT + (i / (dates.length - 1)) * (width - LEFT - RIGHT);
+    const y = (v) => TOP + ((high - v) / (high - low)) * (HEIGHT - TOP - BOTTOM);
+    const line = (values) => values.map((v, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(v).toFixed(1)).join("");
 
-    const chart = document.getElementById("chart");
-    const tickerSelect = document.getElementById("tickerSelect");
-    const periodSelect = document.getElementById("periodSelect");
-    const lookbackRange = document.getElementById("lookbackRange");
-    const epochRange = document.getElementById("epochRange");
-    const batchRange = document.getElementById("batchRange");
-
-    function buildSeries(config, lookback, period, epochs, batchSize) {
-      const actual = [];
-      const fitted = [];
-      const forecast = [];
-      const periodFactor = periodMultipliers[period];
-      const smoothFactor = Math.max(3, Math.round(lookback / 18));
-      const epochEffect = 1 - Math.min(0.25, epochs * 0.01);
-      const batchEffect = 1 + (batchSize - 32) / 180;
-
-      for (let i = 0; i < 72; i += 1) {
-        const seasonal = Math.sin(i / 6) * config.amp * periodFactor + Math.cos(i / 11) * (config.amp * 0.32);
-        const drift = config.base + i * config.trend * periodFactor;
-        actual.push(drift + seasonal);
-      }
-
-      for (let i = 0; i < actual.length; i += 1) {
-        const start = Math.max(0, i - smoothFactor);
-        const window = actual.slice(start, i + 1);
-        const avg = window.reduce((sum, value) => sum + value, 0) / window.length;
-        fitted.push(avg + Math.sin(i / 8) * (config.amp * 0.05) * epochEffect);
-      }
-
-      let last = fitted[fitted.length - 1];
-      for (let i = 0; i < 12; i += 1) {
-        const momentum = (fitted[fitted.length - 1] - fitted[fitted.length - 8]) / 8;
-        last = last + momentum * 0.72 / batchEffect + Math.sin((i + lookback) / 4) * 0.9 * epochEffect;
-        forecast.push(last);
-      }
-
-      return { actual, fitted, forecast };
-    }
-
-    function pathFor(values, min, max, xOffset, xSpan, color, width, dash = "") {
-      const points = values.map((value, index) => {
-        const x = xOffset + (index / (values.length - 1 || 1)) * xSpan;
-        const y = 360 - ((value - min) / (max - min || 1)) * 280;
-        return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
-      }).join(" ");
-      return `<path d="${points}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" ${dash ? `stroke-dasharray="${dash}"` : ""}></path>`;
-    }
-
-    function render() {
-      const ticker = tickerSelect.value;
-      const period = periodSelect.value;
-      const lookback = Number(lookbackRange.value);
-      const epochs = Number(epochRange.value);
-      const batchSize = Number(batchRange.value);
-      const config = tickerSeries[ticker];
-      const { actual, fitted, forecast } = buildSeries(config, lookback, period, epochs, batchSize);
-      const fullSeries = actual.concat(forecast);
-      const min = Math.min(...fullSeries) * 0.96;
-      const max = Math.max(...fullSeries) * 1.04;
-      const splitX = 70 + 760 * 0.8;
-
-      const actualPath = pathFor(actual, min, max, 70, 760, "#62d0ff", 4);
-      const fittedPath = pathFor(fitted, min, max, 70, 760, "#8dffb9", 3);
-      const forecastPath = pathFor([actual[actual.length - 1], ...forecast], min, max, 830, 140, "#ff9f80", 3, "8 6");
-
-      const rmse = config.rmse + (lookback - 60) * 0.03 + (periodMultipliers[period] - 1) * 3.4 - (epochs - 10) * 0.06 + (batchSize - 32) * 0.015;
-      const mae = config.mae + (lookback - 60) * 0.02 + (periodMultipliers[period] - 1) * 2.0 - (epochs - 10) * 0.04 + (batchSize - 32) * 0.01;
-
-      const grid = Array.from({ length: 5 }, (_, index) => {
-        const y = 80 + index * 70;
-        const label = (max - ((max - min) / 4) * index).toFixed(0);
-        return `
-          <line x1="70" y1="${y}" x2="970" y2="${y}" stroke="rgba(255,255,255,0.08)"></line>
-          <text x="18" y="${y + 5}" fill="#9eb9cf" font-size="12">${label}</text>
-        `;
-      }).join("");
-
-      chart.innerHTML = `
-        <rect x="0" y="0" width="1040" height="420" rx="22" fill="rgba(255,255,255,0.01)"></rect>
-        ${grid}
-        <line x1="${splitX}" y1="70" x2="${splitX}" y2="360" stroke="#ffb37d" stroke-dasharray="6 8"></line>
-        <text x="${splitX - 28}" y="56" fill="#ffb37d" font-size="12">80% split</text>
-        ${actualPath}
-        ${fittedPath}
-        ${forecastPath}
-      `;
-
-      document.getElementById("tickerMetric").textContent = ticker;
-      document.getElementById("tickerLabel").textContent = ticker;
-      document.getElementById("periodLabel").textContent = periodLabels[period];
-      document.getElementById("lookbackValue").textContent = `${lookback} days`;
-      document.getElementById("epochValue").textContent = String(epochs);
-      document.getElementById("batchValue").textContent = String(batchSize);
-      document.getElementById("rmseMetric").textContent = rmse.toFixed(2);
-      document.getElementById("maeMetric").textContent = mae.toFixed(2);
-      document.getElementById("tensorText").textContent = `${lookback} x 1 close-price sequence`;
-      document.getElementById("outputText").textContent =
-        epochs >= 12
-          ? "Smoother fit with lower error but less reactive turns"
-          : "More reactive fit with slightly noisier prediction behavior";
-    }
-
-    [tickerSelect, periodSelect, lookbackRange, epochRange, batchRange].forEach((node) => {
-      node.addEventListener("input", render);
-      node.addEventListener("change", render);
+    let svg = "";
+    for (let v = low; v <= high; v += step)
+      svg += `<line x1="${LEFT}" x2="${width - RIGHT}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${LEFT - 8}" y="${y(v) + 4}" text-anchor="end">$${v}</text>`;
+    const monthStarts = dates.map((_, i) => i).filter((i) => i > 0 && dates[i].slice(0, 7) !== dates[i - 1].slice(0, 7));
+    const every = Math.ceil(64 / ((width - LEFT - RIGHT) / 12));
+    monthStarts.forEach((i, n) => {
+      if (n % every || x(i) > width - 24) return;
+      const d = dates[i];
+      svg += `<text x="${x(i)}" y="${HEIGHT - 6}" text-anchor="middle">${day(d, { month: "short", year: "2-digit" })}</text>`;
     });
-    document.getElementById("runButton").addEventListener("click", render);
-    render();
-  </script>
+    for (const [values, color] of [[actual, "--actual"], [predicted, "--predicted"]])
+      svg += `<path d="${line(values)}" fill="none" stroke="var(${color})" stroke-width="2" stroke-linejoin="round"/>`;
+    $("chart").innerHTML = svg + '<g id="cursor"></g>';
+    $("chart").setAttribute("viewBox", `0 0 ${width} ${HEIGHT}`);
+    $("chart").setAttribute("aria-label", `${name} closing price and the LSTM's prediction, ${day(dates[0])} to ${day(dates.at(-1))}. Use the left and right arrow keys to read each day.`);
+    view = { x, y, width };
+    point(picked);
+  }
+
+  function point(i) {
+    picked = i;
+    $("tip").hidden = i === null;
+    if (i === null) { $("cursor").innerHTML = ""; return; }
+    const { dates, actual, predicted } = data.stocks[ticker];
+    const { x, y, width } = view;
+    const dot = (v, color) => `<circle cx="${x(i)}" cy="${y(v)}" r="5" fill="var(${color})" stroke="var(--panel)" stroke-width="2"/>`;
+    $("cursor").innerHTML = `<line x1="${x(i)}" x2="${x(i)}" y1="${TOP}" y2="${HEIGHT - BOTTOM}" stroke="var(--muted)"/>` + dot(actual[i], "--actual") + dot(predicted[i], "--predicted");
+    const tip = $("tip");
+    tip.innerHTML = `${day(dates[i])}<br>Actual <b>${usd(actual[i])}</b><br>Predicted <b>${usd(predicted[i])}</b><br>Off by <b>${usd(Math.abs(actual[i] - predicted[i]))}</b>`;
+    const room = x(i) + 12 + tip.offsetWidth <= width;
+    tip.style.left = Math.max(0, room ? x(i) + 12 : x(i) - 12 - tip.offsetWidth) + "px";
+  }
+
+  function choose(next) {
+    ticker = next;
+    picked = null;
+    const s = data.stocks[ticker];
+    for (const b of $("stocks").children) b.setAttribute("aria-pressed", b.dataset.ticker === ticker);
+    $("lstm").textContent = usd(s.lstm.rmse);
+    $("naive").textContent = usd(s.same_as_today.rmse);
+    $("note").textContent = `The chart shows the first of ${data.settings.runs} training runs, with a typical error of ${usd(s.lstm.charted_rmse)}. The score above is the average of all ${data.settings.runs}.`;
+    $("days").innerHTML = s.dates.map((d, i) => `<tr><td>${day(d)}</td><td>${usd(s.actual[i])}</td><td>${usd(s.predicted[i])}</td><td>${usd(Math.abs(s.actual[i] - s.predicted[i]))}</td></tr>`).join("");
+    draw();
+  }
+
+  function start(results) {
+    data = results;
+    const entries = Object.entries(data.stocks);
+    $("stocks").innerHTML = entries.map(([t, s]) => `<button type="button" data-ticker="${t}">${s.name}</button>`).join("");
+    $("all").innerHTML = entries.map(([, s]) => `<tr><td>${s.name}</td><td>${usd(s.lstm.rmse)}</td><td>${usd(s.lstm.rmse_low)}–${s.lstm.rmse_high.toFixed(2)}</td><td>${usd(s.same_as_today.rmse)}</td></tr>`).join("");
+    const s = entries[0][1], set = data.settings;
+    $("method").textContent = `Daily closing prices come from Yahoo Finance, starting ${day(s.first_day)}. The model trained on the first ${s.train_days.toLocaleString("en-GB")} trading days and was scored on the ${s.dates.length} after that, ${day(s.dates[0])} to ${day(s.dates.at(-1))}. It never saw test prices during training. Each prediction uses the ${set.lookback} trading days before it. Training ran for ${set.epochs} epochs and was repeated ${set.runs} times per stock, because results change with the random starting point.`;
+    $("results").hidden = false;
+    choose(entries[0][0]);
+
+    $("stocks").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) choose(b.dataset.ticker); });
+    const last = () => data.stocks[ticker].dates.length - 1;
+    const chart = $("chart");
+    const track = (e) => {
+      const px = e.clientX - chart.getBoundingClientRect().left;
+      point(Math.max(0, Math.min(last(), Math.round(((px - LEFT) / (view.width - LEFT - RIGHT)) * last()))));
+    };
+    chart.addEventListener("pointermove", track);
+    chart.addEventListener("pointerdown", track);
+    chart.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") point(null); });
+    chart.addEventListener("blur", () => point(null));
+    chart.addEventListener("keydown", (e) => {
+      const move = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (e.key === "Escape") point(null);
+      if (!move) return;
+      e.preventDefault();
+      point(picked === null ? (move > 0 ? 0 : last()) : Math.max(0, Math.min(last(), picked + move)));
+    });
+    new ResizeObserver(draw).observe($("plot"));
+  }
+
+  fetch("results.json")
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(start)
+    .catch((error) => { console.error(error); $("results").hidden = true; $("failed").hidden = false; });
+</script>
 </body>
 </html>

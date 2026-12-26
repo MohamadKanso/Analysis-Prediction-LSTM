@@ -18,6 +18,7 @@ class TrainingArtifacts:
     rmse: float
     mae: float
     plot_path: Path
+    forecast: pd.DataFrame  # one row per test day: actual and predicted close
 
 
 def fetch_stock_data(ticker: str, period: str) -> pd.DataFrame:
@@ -100,7 +101,11 @@ def train_model(
     plt.savefig(plot_path, dpi=180)
     plt.close()
 
-    return TrainingArtifacts(rmse=rmse, mae=mae, plot_path=plot_path)
+    forecast = pd.DataFrame(
+        {"actual": actual_prices, "predicted": predicted_prices},
+        index=data.index[-len(actual_prices):],
+    )
+    return TrainingArtifacts(rmse=rmse, mae=mae, plot_path=plot_path, forecast=forecast)
 
 
 def parse_args() -> argparse.Namespace:

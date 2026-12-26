@@ -15,6 +15,8 @@ LSTM-based stock price forecasting project built around historical Yahoo Finance
 
 - `Analysis_+Prediction_LSTM.ipynb`: original notebook exploration.
 - `train_lstm_stock_model.py`: reproducible training script with CLI options.
+- `scripts/build_demo_data.py`: trains the four stocks and saves the results shown on the demo page.
+- `docs/`: the demo page and its saved results.
 - `requirements.txt`: Python dependencies for local setup.
 
 ## Modeling workflow
@@ -58,9 +60,15 @@ Average RMSE in dollars over four runs per stock (5 years of prices up to 24 Dec
 
 The LSTM does not beat the simple guess, so treat this project as a worked example of sequence modelling, not as a useful price forecast.
 
+The [demo page](https://mohamadkanso.github.io/Analysis-Prediction-LSTM/) charts these results. To rebuild them:
+
+```bash
+python scripts/build_demo_data.py
+```
+
 ## Tests
 
-`tests/test_no_leakage.py` checks that prices from the test period never affect the training data.
+The tests check that prices from the test period never affect the training data, and that the scores here and on the demo page match the saved predictions.
 
 ```bash
 pip install pytest

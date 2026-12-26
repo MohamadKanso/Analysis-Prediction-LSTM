@@ -60,3 +60,14 @@ def test_every_test_day_is_scored_in_dollars(run):
     # Repeating the last price is always $1 behind, so both errors must be $1.
     assert result.rmse == pytest.approx(1.0)
     assert result.mae == pytest.approx(1.0)
+
+
+def test_forecast_lines_up_with_the_scores(run):
+    prices = np.linspace(100, 299, DAYS)
+
+    _, result = run(prices)
+
+    forecast = result.forecast
+    np.testing.assert_allclose(forecast["actual"], prices[SPLIT:])
+    np.testing.assert_allclose(forecast["predicted"], prices[SPLIT - 1 : -1])
+    assert forecast.index[0] == pd.bdate_range("2024-01-01", periods=DAYS)[SPLIT]
